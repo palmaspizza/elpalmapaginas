@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi plata</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<form id="login" class="caja" hidden>
+  <h1>Mi plata</h1>
+  <input id="email" type="email" placeholder="Correo" required autocomplete="username">
+  <input id="clave" type="password" placeholder="Contraseña (mínimo 6)" required minlength="6" autocomplete="current-password">
+  <button>Entrar</button>
+  <button type="button" id="crear" class="sec">Crear mi cuenta</button>
+</form>
+
+<main id="app" hidden>
+  <header>
+    <div><span>Plata que tienes hoy</span><strong id="saldo">$0</strong></div>
+    <nav>
+      <button id="ajustar" class="sec">Corregir saldo</button>
+      <button id="respaldo" class="sec">Respaldar</button>
+      <button id="salir" class="sec">Salir</button>
+    </nav>
+  </header>
+  <section id="resumen"></section>
+
+  <div class="grid">
+    <section class="caja"><h2>Qué hacer con tu plata hoy</h2><ol id="plan"></ol></section>
+    <section class="caja"><h2>Próximas fechas</h2><ul id="fechas"></ul></section>
+  </div>
+
+  <form id="nuevo" class="caja">
+    <h2 id="titulo">Anotar</h2>
+    <div class="campos">
+      <select id="tipo">
+        <option value="ingreso">Plata que voy a recibir</option>
+        <option value="gasto">Gasto</option>
+        <option value="deuda">Deuda que tengo</option>
+        <option value="meta">Meta de ahorro</option>
+      </select>
+      <input id="nombre" placeholder="Nombre o a quién le debo" required maxlength="60">
+      <input id="monto" type="number" min="1" step="1" placeholder="Monto $" required>
+      <input id="fecha" type="date" aria-label="Fecha">
+      <select id="prioridad" aria-label="Prioridad">
+        <option value="1">Prioridad alta</option>
+        <option value="2" selected>Prioridad media</option>
+        <option value="3">Prioridad baja</option>
+      </select>
+      <label><input id="mensual" type="checkbox"> Se repite cada mes</label>
+      <button>Guardar</button>
+      <button type="button" id="cancelar" class="sec" hidden>Cancelar</button>
+    </div>
+  </form>
+
+  <section class="caja">
+    <nav id="filtros">
+      <button data-f="ingreso">Ingresos</button><button data-f="gasto">Gastos</button><button data-f="deuda">Deudas</button><button data-f="meta">Ahorro</button><button data-f="listo">Historial</button>
+    </nav>
+    <ul id="lista"></ul>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
