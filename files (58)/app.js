@@ -16,7 +16,7 @@ const hoy = () => iso(new Date());
 const ver = f => f ? f.split('-').reverse().join('/') : 'sin fecha';
 const falta = m => m.monto - (m.pagado || 0);
 const PRI = { 1: 'Alta', 2: 'Media', 3: 'Baja' };
-let ref, datos = { saldo: 0, movs: {} }, filtro = 'ingreso', editando = null;
+let ref, datos = { saldo: 0, movs: {}, sync: {} }, filtro = 'ingreso', editando = null;
 
 const fallo = e => alert('No se pudo completar: ' + e.message);
 
@@ -24,14 +24,15 @@ firebase.auth().onAuthStateChanged(u => {
   if (ref) ref.off();
   $('login').hidden = !!u;
   $('app').hidden = !u;
-  datos = { saldo: 0, movs: {} };
+  datos = { saldo: 0, movs: {}, sync: {} };
   pintar();
-  if (!u) return;
+  if (!u) { Sync.apagar(); return; }
   ref = firebase.database().ref('finanzas/' + u.uid);
   ref.on('value', s => {
     const v = s.val() || {};
-    datos = { saldo: v.saldo || 0, movs: v.movs || {} };
+    datos = { saldo: v.saldo || 0, movs: v.movs || {}, sync: v.sync || {} };
     pintar();
+    Sync.datos(ref, datos);
   }, fallo);
 });
 
@@ -39,11 +40,10 @@ $('login').onsubmit = e => {
   e.preventDefault();
   firebase.auth().signInWithEmailAndPassword($('email').value, $('clave').value).catch(fallo);
 };
-$('crear').onclick = () => {
-  if ($('login').reportValidity())
-    firebase.auth().createUserWithEmailAndPassword($('email').value, $('clave').value).catch(fallo);
+$('salir').onclick = () => {
+  Object.keys(Sync.NEGOCIOS).forEach(n => Sync.desconectar(n));
+  firebase.auth().signOut();
 };
-$('salir').onclick = () => firebase.auth().signOut();
 
 const lista = () => Object.entries(datos.movs).map(([id, m]) => ({ id, ...m }));
 const orden = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || a.prioridad - b.prioridad;
@@ -89,8 +89,10 @@ function pintar() {
   const verbo = { ingreso: 'Recibido', gasto: 'Pagar', deuda: 'Abonar', meta: 'Guardar' };
   $('lista').innerHTML = todos.filter(m => filtro === 'listo' ? falta(m) <= 0 : m.tipo === filtro && falta(m) > 0)
     .sort(orden).map(m => `<li data-id="${m.id}"><div><b>${esc(m.nombre)}</b>
-      <small>${clp(falta(m))} de ${clp(m.monto)}. ${ver(m.fecha)}. Prioridad ${PRI[m.prioridad]}${m.mensual ? '. Mensual' : ''}</small></div>
-      <div class="acc">${falta(m) > 0 ? `<button data-a="pagar">${verbo[m.tipo]}</button>` : ''}<button class="sec" data-a="editar">Editar</button><button class="sec" data-a="borrar">Borrar</button></div></li>`)
+      <small>${clp(falta(m))} de ${clp(m.monto)}. ${ver(m.fecha)}. Prioridad ${PRI[m.prioridad]}${m.mensual ? '. Mensual' : ''}${m.origen ? `. Sincronizado con ${esc(Sync.NEGOCIOS[m.origen].nombre)}` : ''}</small></div>
+      <div class="acc">${m.origen
+        ? `${falta(m) > 0 ? '<button data-a="neg-pagar">Recibido</button>' : ''}${m.clase === 'mensual' && m.origen === 'barberia' ? '<button class="sec" data-a="neg-monto">Cambiar monto</button>' : ''}${m.clase === 'cargo' && falta(m) > 0 ? '<button class="sec" data-a="neg-borrar">Borrar cobro</button>' : ''}`
+        : `${falta(m) > 0 ? `<button data-a="pagar">${verbo[m.tipo]}</button>` : ''}<button class="sec" data-a="editar">Editar</button><button class="sec" data-a="borrar">Borrar</button>`}</div></li>`)
     .join('') || '<li>Nada por aquí todavía.</li>';
   document.querySelectorAll('#filtros button').forEach(b => b.classList.toggle('on', b.dataset.f === filtro));
 }
@@ -128,6 +130,15 @@ $('lista').onclick = e => {
   const a = e.target.dataset.a;
   if (!a) return;
   const id = e.target.closest('li').dataset.id, m = datos.movs[id];
+  if (a.startsWith('neg-')) {
+    const accion = a.slice(4);
+    const extra = accion === 'monto' ? prompt('Nueva mensualidad de la barbería (CLP, sin puntos)', m.monto) : null;
+    if (accion === 'monto' && extra === null) return;
+    Sync.planear(m.origen, id, accion, extra)
+      .then(p => confirm(p.texto) && p.ejecutar())
+      .catch(fallo);
+    return;
+  }
   if (a === 'borrar') {
     if (confirm(`¿Borrar "${m.nombre}"? Tu saldo no cambia.`)) ref.child('movs/' + id).remove().catch(fallo);
   } else if (a === 'editar') {
@@ -170,4 +181,32 @@ $('respaldo').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
   a.download = `mi-plata-${hoy()}.json`;
   a.click();
+};
+
+
+// ---------- Negocios conectados ----------
+function pintarNegocios(est) {
+  $('negocios').innerHTML = Object.entries(Sync.NEGOCIOS).map(([id, n]) => {
+    const e = est[id] || {};
+    const cuerpo = e.conectado
+      ? `<small>Conectado como ${esc(e.correo || '')}${e.ultima ? '. Última sincronización ' + e.ultima.toLocaleTimeString('es-CL') : '. Sincronizado en tiempo real'}</small>
+         ${e.aviso ? `<small class="mal">${esc(e.aviso)}</small>` : ''}
+         <button class="sec" data-n="${id}" data-a="salir">Desconectar</button>`
+      : `<form data-n="${id}" class="campos"><input type="password" placeholder="Clave de ${esc(Sync.CORREO)}" autocomplete="current-password" required><button>Conectar</button></form>
+         ${e.error ? `<small class="mal">${esc(e.error)}</small>` : ''}`;
+    return `<li><div><b>${esc(n.nombre)}</b></div><div>${cuerpo}</div></li>`;
+  }).join('');
+}
+$('negocios').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, n = f.dataset.n, clave = f.querySelector('input').value;
+  Sync.conectar(n, clave).catch(fallo);
+};
+$('negocios').onclick = e => { if (e.target.dataset.a === 'salir') Sync.desconectar(e.target.dataset.n); };
+Sync.iniciar(pintarNegocios);
+
+$('cobro').onsubmit = e => {
+  e.preventDefault();
+  Sync.agregarCobro($('cobroNombre').value.trim(), $('cobroMonto').value, $('cobroFecha').value)
+    .then(() => $('cobro').reset()).catch(fallo);
 };

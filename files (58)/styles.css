@@ -25,3 +25,4 @@ li{padding:9px 0;border-bottom:1px solid var(--ln)}
 #lista li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
 .acc button{padding:4px 10px;font-size:.9rem}
 .mal{color:var(--mal);font-weight:600}
+#negocios li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}#negocios form{margin:0}
