@@ -12,7 +12,6 @@
   <input id="email" type="email" placeholder="Correo" required autocomplete="username">
   <input id="clave" type="password" placeholder="Contraseña (mínimo 6)" required minlength="6" autocomplete="current-password">
   <button>Entrar</button>
-  <button type="button" id="crear" class="sec">Crear mi cuenta</button>
 </form>
 
 <main id="app" hidden>
@@ -55,6 +54,22 @@
   </form>
 
   <section class="caja">
+    <h2>Negocios conectados</h2>
+    <ul id="negocios"></ul>
+  </section>
+
+  <form id="cobro" class="caja">
+    <h2>Cobro extra a la barbería</h2>
+    <div class="campos">
+      <input id="cobroNombre" placeholder="Servicio extra" required maxlength="80">
+      <input id="cobroMonto" type="number" min="1" step="1" placeholder="Monto $" required>
+      <input id="cobroFecha" type="date" aria-label="Fecha límite" required>
+      <button>Agregar cobro</button>
+    </div>
+    <small>Se crea directo en el panel de la barbería y aparece aquí como "por recibir".</small>
+  </form>
+
+  <section class="caja">
     <nav id="filtros">
       <button data-f="ingreso">Ingresos</button><button data-f="gasto">Gastos</button><button data-f="deuda">Deudas</button><button data-f="meta">Ahorro</button><button data-f="listo">Historial</button>
     </nav>
@@ -65,6 +80,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
