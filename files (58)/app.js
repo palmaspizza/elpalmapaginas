@@ -95,6 +95,7 @@ function pintar() {
         : `${falta(m) > 0 ? `<button data-a="pagar">${verbo[m.tipo]}</button>` : ''}<button class="sec" data-a="editar">Editar</button><button class="sec" data-a="borrar">Borrar</button>`}</div></li>`)
     .join('') || '<li>Nada por aquí todavía.</li>';
   document.querySelectorAll('#filtros button').forEach(b => b.classList.toggle('on', b.dataset.f === filtro));
+  pintarVistas();
 }
 
 $('filtros').onclick = e => {
@@ -126,7 +127,7 @@ function mesSiguiente(f, dia) {
   return iso(new Date(a, m, Math.min(dia, new Date(a, m + 1, 0).getDate())));
 }
 
-$('lista').onclick = e => {
+const clickLista = e => {
   const a = e.target.dataset.a;
   if (!a) return;
   const id = e.target.closest('li').dataset.id, m = datos.movs[id];
@@ -171,6 +172,8 @@ $('lista').onclick = e => {
   }
 };
 
+['lista', 'pend-barberia', 'pend-ginkko'].forEach(i => $(i).onclick = clickLista);
+
 $('ajustar').onclick = () => {
   const t = prompt('¿Cuánta plata tienes realmente ahora? (sin puntos)', datos.saldo);
   if (t !== null && t.trim() !== '' && Number.isFinite(+t)) ref.child('saldo').set(Math.round(+t)).catch(fallo);
@@ -184,25 +187,72 @@ $('respaldo').onclick = () => {
 };
 
 
-// ---------- Negocios conectados ----------
-function pintarNegocios(est) {
-  $('negocios').innerHTML = Object.entries(Sync.NEGOCIOS).map(([id, n]) => {
-    const e = est[id] || {};
-    const cuerpo = e.conectado
-      ? `<small>Conectado como ${esc(e.correo || '')}${e.ultima ? '. Última sincronización ' + e.ultima.toLocaleTimeString('es-CL') : '. Sincronizado en tiempo real'}</small>
-         ${e.aviso ? `<small class="mal">${esc(e.aviso)}</small>` : ''}
-         <button class="sec" data-n="${id}" data-a="salir">Desconectar</button>`
-      : `<form data-n="${id}" class="campos"><input type="password" placeholder="Clave de ${esc(Sync.CORREO)}" autocomplete="current-password" required><button>Conectar</button></form>
-         ${e.error ? `<small class="mal">${esc(e.error)}</small>` : ''}`;
-    return `<li><div><b>${esc(n.nombre)}</b></div><div>${cuerpo}</div></li>`;
+// ---------- Vistas por negocio (cada una con su tema) ----------
+const TEMAS = { palma: '#050a18', barberia: '#0a0a0a', ginkko: '#0b1a12' };
+let estado = {};
+function ir(v) {
+  if (!TEMAS[v]) v = 'palma';
+  document.body.dataset.t = v;
+  document.querySelectorAll('.vista').forEach(s => s.hidden = s.dataset.v !== v);
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.ir === v));
+  document.querySelector('meta[name=theme-color]').content = TEMAS[v];
+  history.replaceState(null, '', '#' + v);
+  scrollTo(0, 0);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) ir(b.dataset.ir); });
+
+const accNeg = m => `${falta(m) > 0 ? '<button data-a="neg-pagar">Recibido</button>' : ''}${m.clase === 'mensual' && m.origen === 'barberia' ? '<button class="sec" data-a="neg-monto">Cambiar monto</button>' : ''}${m.clase === 'cargo' && falta(m) > 0 ? '<button class="sec" data-a="neg-borrar">Borrar cobro</button>' : ''}`;
+const sumar = (l, f) => l.reduce((s, m) => s + f(m), 0);
+
+function pintarVistas() {
+  const todos = lista(), mes = hoy().slice(0, 7);
+  Object.keys(Sync.NEGOCIOS).forEach(id => {
+    const mios = todos.filter(m => m.origen === id);
+    const pend = mios.filter(m => falta(m) > 0).sort(orden);
+    const hecho = mios.filter(m => falta(m) <= 0).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+    const prox = pend.find(m => m.fecha);
+    $('total-' + id).textContent = clp(sumar(pend, falta));
+    $('stats-' + id).innerHTML = [
+      ['Próximo vencimiento', prox ? ver(prox.fecha) + (prox.fecha < hoy() ? ' · atrasado' : '') : 'Sin pendientes'],
+      ['Recibido este mes', clp(sumar(mios.filter(m => (m.fecha || '').startsWith(mes)), m => m.pagado || 0))],
+      ['Recibido en total', clp(sumar(mios, m => m.pagado || 0))]
+    ].map(([t, v]) => `<div><small>${t}</small><b>${v}</b></div>`).join('');
+    $('pend-' + id).innerHTML = pend.map(m => `<li data-id="${m.id}"><div><b>${esc(m.nombre)}</b><small>${clp(falta(m))} · vence ${ver(m.fecha)}</small></div><div class="acc">${accNeg(m)}</div></li>`).join('') || '<li class="vacio">Todo al día. No hay cobros pendientes.</li>';
+    $('hist-' + id).innerHTML = hecho.slice(0, 15).map(m => `<li><div><b>${esc(m.nombre)}</b><small>${ver(m.fecha)}</small></div><b class="ok">+${clp(m.pagado || m.monto)}</b></li>`).join('') || '<li class="vacio">Aún no hay pagos registrados.</li>';
+  });
+  pintarTarjetas();
+}
+
+function pintarTarjetas() {
+  const todos = lista(), logo = { barberia: 'james', ginkko: 'ginkko-hoja' };
+  $('tarjetas').innerHTML = Object.entries(Sync.NEGOCIOS).map(([id, n]) => {
+    const pend = todos.filter(m => m.origen === id && falta(m) > 0).sort(orden), prox = pend.find(m => m.fecha), e = estado[id] || {};
+    return `<button class="tarjeta" data-ir="${id}"><img src="img/${logo[id]}.webp" alt=""><span><b>${esc(n.nombre)}</b><small>${prox ? 'Próximo cobro ' + ver(prox.fecha) : 'Sin cobros pendientes'}</small></span><span class="monto"><small>Por cobrar</small><b>${clp(sumar(pend, falta))}</b></span><i class="punto ${e.conectado ? 'on' : ''}" title="${e.conectado ? 'Conectado' : 'Sin conectar'}"></i></button>`;
   }).join('');
 }
-$('negocios').onsubmit = e => {
+
+function pintarNegocios(est) {
+  estado = est;
+  Object.keys(Sync.NEGOCIOS).forEach(id => {
+    const e = est[id] || {};
+    $('chip-' + id).className = 'chip' + (e.conectado ? ' on' : '');
+    $('chip-' + id).textContent = e.conectado ? 'Sincronizado en tiempo real' : 'Sin conectar';
+    $('con-' + id).innerHTML = e.conectado
+      ? `<small>Conectado como ${esc(e.correo || '')}${e.ultima ? '. Última sincronización ' + e.ultima.toLocaleTimeString('es-CL') : ''}</small>
+         ${e.aviso ? `<small class="mal">${esc(e.aviso)}</small>` : ''}
+         <div class="acc"><button class="sec" data-n="${id}" data-a="salir">Desconectar</button></div>`
+      : `<form data-n="${id}" class="campos"><input type="password" placeholder="Clave de ${esc(Sync.CORREO)}" autocomplete="current-password" required><button>Conectar</button></form>
+         ${e.error ? `<small class="mal">${esc(e.error)}</small>` : ''}`;
+  });
+  pintarTarjetas();
+}
+$('app').addEventListener('submit', e => {
+  const f = e.target, n = f.dataset.n;
+  if (!n) return;
   e.preventDefault();
-  const f = e.target, n = f.dataset.n, clave = f.querySelector('input').value;
-  Sync.conectar(n, clave).catch(fallo);
-};
-$('negocios').onclick = e => { if (e.target.dataset.a === 'salir') Sync.desconectar(e.target.dataset.n); };
+  Sync.conectar(n, f.querySelector('input').value).catch(fallo);
+});
+$('app').addEventListener('click', e => { if (e.target.dataset.a === 'salir' && e.target.dataset.n) Sync.desconectar(e.target.dataset.n); });
 Sync.iniciar(pintarNegocios);
 
 $('cobro').onsubmit = e => {
@@ -210,3 +260,4 @@ $('cobro').onsubmit = e => {
   Sync.agregarCobro($('cobroNombre').value.trim(), $('cobroMonto').value, $('cobroFecha').value)
     .then(() => $('cobro').reset()).catch(fallo);
 };
+ir(location.hash.slice(1));

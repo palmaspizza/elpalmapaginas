@@ -2,80 +2,129 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mi plata</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050a18">
+<title>Mi plata · Palma Codes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Jost:wght@400;500;600&family=Playfair+Display:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-t="palma">
 <form id="login" class="caja" hidden>
+  <img src="img/palmacodes.webp" alt="Palma Codes">
   <h1>Mi plata</h1>
   <input id="email" type="email" placeholder="Correo" required autocomplete="username">
   <input id="clave" type="password" placeholder="Contraseña (mínimo 6)" required minlength="6" autocomplete="current-password">
   <button>Entrar</button>
 </form>
 
-<main id="app" hidden>
-  <header>
-    <div><span>Plata que tienes hoy</span><strong id="saldo">$0</strong></div>
-    <nav>
-      <button id="ajustar" class="sec">Corregir saldo</button>
-      <button id="respaldo" class="sec">Respaldar</button>
-      <button id="salir" class="sec">Salir</button>
+<div id="app" hidden>
+  <header id="top">
+    <div class="brand"><img src="img/palmacodes-icono.webp" alt=""><span>Mi plata</span></div>
+    <nav id="tabs" aria-label="Secciones">
+      <button data-ir="palma"><img src="img/palmacodes-icono.webp" alt=""><span>Mi panel</span></button>
+      <button data-ir="barberia"><img class="r" src="img/james.webp" alt=""><span>James</span></button>
+      <button data-ir="ginkko"><img src="img/ginkko-hoja.webp" alt=""><span>Ginkko</span></button>
     </nav>
+    <button id="salir" class="sec">Salir</button>
   </header>
-  <section id="resumen"></section>
 
-  <div class="grid">
-    <section class="caja"><h2>Qué hacer con tu plata hoy</h2><ol id="plan"></ol></section>
-    <section class="caja"><h2>Próximas fechas</h2><ul id="fechas"></ul></section>
-  </div>
+  <main>
+    <!-- PALMA CODES · panel personal -->
+    <div class="vista" data-v="palma">
+      <div class="hero">
+        <div>
+          <span class="kick">Plata que tienes hoy</span>
+          <strong id="saldo">$0</strong>
+          <div class="acc"><button id="ajustar" class="sec">Corregir saldo</button><button id="respaldo" class="sec">Respaldar</button></div>
+        </div>
+        <section id="resumen"></section>
+      </div>
 
-  <form id="nuevo" class="caja">
-    <h2 id="titulo">Anotar</h2>
-    <div class="campos">
-      <select id="tipo">
-        <option value="ingreso">Plata que voy a recibir</option>
-        <option value="gasto">Gasto</option>
-        <option value="deuda">Deuda que tengo</option>
-        <option value="meta">Meta de ahorro</option>
-      </select>
-      <input id="nombre" placeholder="Nombre o a quién le debo" required maxlength="60">
-      <input id="monto" type="number" min="1" step="1" placeholder="Monto $" required>
-      <input id="fecha" type="date" aria-label="Fecha">
-      <select id="prioridad" aria-label="Prioridad">
-        <option value="1">Prioridad alta</option>
-        <option value="2" selected>Prioridad media</option>
-        <option value="3">Prioridad baja</option>
-      </select>
-      <label><input id="mensual" type="checkbox"> Se repite cada mes</label>
-      <button>Guardar</button>
-      <button type="button" id="cancelar" class="sec" hidden>Cancelar</button>
+      <h2>Tus negocios</h2>
+      <div id="tarjetas"></div>
+
+      <div class="grid">
+        <section class="caja"><h2>Qué hacer con tu plata hoy</h2><ol id="plan"></ol></section>
+        <section class="caja"><h2>Próximas fechas</h2><ul id="fechas"></ul></section>
+      </div>
+
+      <form id="nuevo" class="caja">
+        <h2 id="titulo">Anotar</h2>
+        <div class="campos">
+          <select id="tipo">
+            <option value="ingreso">Plata que voy a recibir</option>
+            <option value="gasto">Gasto</option>
+            <option value="deuda">Deuda que tengo</option>
+            <option value="meta">Meta de ahorro</option>
+          </select>
+          <input id="nombre" placeholder="Nombre o a quién le debo" required maxlength="60">
+          <input id="monto" type="number" min="1" step="1" placeholder="Monto $" required>
+          <input id="fecha" type="date" aria-label="Fecha">
+          <select id="prioridad" aria-label="Prioridad">
+            <option value="1">Prioridad alta</option>
+            <option value="2" selected>Prioridad media</option>
+            <option value="3">Prioridad baja</option>
+          </select>
+          <label><input id="mensual" type="checkbox"> Se repite cada mes</label>
+          <button>Guardar</button>
+          <button type="button" id="cancelar" class="sec" hidden>Cancelar</button>
+        </div>
+      </form>
+
+      <section class="caja">
+        <nav id="filtros">
+          <button data-f="ingreso">Ingresos</button><button data-f="gasto">Gastos</button><button data-f="deuda">Deudas</button><button data-f="meta">Ahorro</button><button data-f="listo">Historial</button>
+        </nav>
+        <ul id="lista"></ul>
+      </section>
     </div>
-  </form>
 
-  <section class="caja">
-    <h2>Negocios conectados</h2>
-    <ul id="negocios"></ul>
-  </section>
-
-  <form id="cobro" class="caja">
-    <h2>Cobro extra a la barbería</h2>
-    <div class="campos">
-      <input id="cobroNombre" placeholder="Servicio extra" required maxlength="80">
-      <input id="cobroMonto" type="number" min="1" step="1" placeholder="Monto $" required>
-      <input id="cobroFecha" type="date" aria-label="Fecha límite" required>
-      <button>Agregar cobro</button>
+    <!-- JAMES BARBERSHOP -->
+    <div class="vista" data-v="barberia" hidden>
+      <div class="neg-hero">
+        <img src="img/james.webp" alt="James Barbershop">
+        <div><span class="kick">Cliente · Barbería</span><h1>James Barbershop</h1><span class="chip" id="chip-barberia"></span></div>
+        <div class="tot"><span class="kick">Por cobrar</span><strong id="total-barberia">$0</strong></div>
+      </div>
+      <div class="franja"></div>
+      <div class="stats" id="stats-barberia"></div>
+      <div class="grid">
+        <section class="caja"><h2>Por cobrar</h2><ul id="pend-barberia"></ul></section>
+        <section class="caja"><h2>Pagos recibidos</h2><ul id="hist-barberia"></ul></section>
+      </div>
+      <form id="cobro" class="caja">
+        <h2>Cobro extra a la barbería</h2>
+        <div class="campos">
+          <input id="cobroNombre" placeholder="Servicio extra" required maxlength="80">
+          <input id="cobroMonto" type="number" min="1" step="1" placeholder="Monto $" required>
+          <input id="cobroFecha" type="date" aria-label="Fecha límite" required>
+          <button>Agregar cobro</button>
+        </div>
+        <small>Se crea directo en el panel de la barbería y aparece aquí como “por recibir”.</small>
+      </form>
+      <section class="caja"><h2>Conexión con el panel</h2><div id="con-barberia"></div></section>
     </div>
-    <small>Se crea directo en el panel de la barbería y aparece aquí como "por recibir".</small>
-  </form>
 
-  <section class="caja">
-    <nav id="filtros">
-      <button data-f="ingreso">Ingresos</button><button data-f="gasto">Gastos</button><button data-f="deuda">Deudas</button><button data-f="meta">Ahorro</button><button data-f="listo">Historial</button>
-    </nav>
-    <ul id="lista"></ul>
-  </section>
-</main>
+    <!-- GINKKO PAISAJISMO -->
+    <div class="vista" data-v="ginkko" hidden>
+      <div class="neg-hero">
+        <img src="img/ginkko.webp" alt="Ginkko Paisajismo">
+        <h1 class="vh">Ginkko Paisajismo</h1>
+        <div><span class="kick">Cliente · Paisajismo</span><span class="chip" id="chip-ginkko"></span></div>
+        <div class="tot"><span class="kick">Por cobrar</span><strong id="total-ginkko">$0</strong></div>
+      </div>
+      <div class="franja"></div>
+      <div class="stats" id="stats-ginkko"></div>
+      <div class="grid">
+        <section class="caja"><h2>Por cobrar</h2><ul id="pend-ginkko"></ul></section>
+        <section class="caja"><h2>Pagos recibidos</h2><ul id="hist-ginkko"></ul></section>
+      </div>
+      <section class="caja"><h2>Conexión con el panel</h2><div id="con-ginkko"></div></section>
+    </div>
+  </main>
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>

@@ -174,7 +174,7 @@ const Sync = (() => {
   }
   const conectado = (neg, accionEscribe = true) => {
     const c = con[neg], u = c && c.app.auth().currentUser;
-    if (!u) throw new Error('Primero conecta ' + NEGOCIOS[neg].nombre + ' en "Negocios conectados".');
+    if (!u) throw new Error('Primero conecta ' + NEGOCIOS[neg].nombre + ' en su pestaña.');
     if (NEGOCIOS[neg].uidEscritura && u.uid !== NEGOCIOS[neg].uidEscritura && accionEscribe)
       throw new Error('Con esta cuenta no puedes registrar pagos en ' + NEGOCIOS[neg].nombre + ' (reglas de Firebase).');
     return { db: c.app.database(), uid: u.uid, c };
