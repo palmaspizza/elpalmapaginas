@@ -104,6 +104,16 @@
         </div>
         <small>Se crea directo en el panel de la barbería y aparece aquí como “por recibir”.</small>
       </form>
+
+      <section class="caja" id="tvpanel-toggle-box">
+        <h2>Redirect TVPanel4</h2>
+        <div class="acc" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <button type="button" id="btn-tvpanel4" class="sec">Activar redirect a TVPanel4</button>
+          <span id="estado-tvpanel4" class="chip">Estado: Desactivado</span>
+        </div>
+        <small>Redirige <code>/tvpanel</code>, <code>/tvpanel2</code> y <code>/tvpanel3</code> a <code>barberiajames.cl/tvpanel4?ytkey=...</code></small>
+      </section>
+
       <section class="caja"><h2>Conexión con el panel</h2><div id="con-barberia"></div></section>
     </div>
 
@@ -131,5 +141,46 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="sync.js"></script>
 <script src="app.js"></script>
+<script>
+(() => {
+  const btn = document.getElementById('btn-tvpanel4');
+  const estado = document.getElementById('estado-tvpanel4');
+  if (!btn || !estado) return;
+
+  // Si ya tienes un Worker de Cloudflare que hace el PATCH a tu Redirect Rule,
+  // pon su URL aquí (ej: 'https://tu-worker.tu-usuario.workers.dev/toggle-tvpanel').
+  const WORKER_URL = '';
+
+  const render = (activo) => {
+    btn.textContent = activo ? 'Desactivar redirect a TVPanel4' : 'Activar redirect a TVPanel4';
+    estado.textContent = activo ? 'Estado: Activo' : 'Estado: Desactivado';
+  };
+
+  let activo = localStorage.getItem('tvpanel4_redirect') === '1';
+  render(activo);
+
+  btn.addEventListener('click', async () => {
+    const siguiente = !activo;
+    btn.disabled = true;
+    try {
+      if (WORKER_URL) {
+        const res = await fetch(WORKER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: siguiente })
+        });
+        if (!res.ok) throw new Error('Error en Worker');
+      }
+      activo = siguiente;
+      localStorage.setItem('tvpanel4_redirect', activo ? '1' : '0');
+      render(activo);
+    } catch (e) {
+      alert('No se pudo cambiar el estado en Cloudflare: ' + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
 </body>
 </html>
