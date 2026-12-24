@@ -114,6 +114,17 @@
         <small>Redirige <code>/tvpanel</code>, <code>/tvpanel2</code> y <code>/tvpanel3</code> a <code>barberiajames.cl/tvpanel4?ytkey=...</code></small>
       </section>
 
+      <section class="caja" id="recarga-box">
+        <h2>Recargar páginas en todos los dispositivos</h2>
+        <input id="recarga-clave" type="password" placeholder="Contraseña de palmacodes@palmacodes.cl" aria-label="Contraseña de palmacodes@palmacodes.cl" autocomplete="off">
+        <div class="acc" style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;">
+          <button type="button" class="sec" data-recarga="agendar">Recargar Agendar</button>
+          <button type="button" class="sec" data-recarga="admin">Recargar Admin</button>
+          <button type="button" class="sec" data-recarga="tvpanel">Recargar Panel TV</button>
+        </div>
+        <span id="recarga-estado" class="chip" role="status">Listo para enviar</span>
+      </section>
+
       <section class="caja"><h2>Conexión con el panel</h2><div id="con-barberia"></div></section>
     </div>
 
@@ -180,6 +191,40 @@
       btn.disabled = false;
     }
   });
+})();
+</script>
+<script>
+(() => {
+  const KEY = 'AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus';
+  const DB = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com/.json';
+  const clave = document.getElementById('recarga-clave');
+  const estado = document.getElementById('recarga-estado');
+  const botones = document.querySelectorAll('[data-recarga]');
+
+  async function recargar(pagina) {
+    if (!clave.value) { estado.textContent = 'Escribe la contraseña'; clave.focus(); return; }
+    botones.forEach(b => b.disabled = true);
+    estado.textContent = 'Enviando…';
+    try {
+      const login = await (await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + KEY, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'palmacodes@palmacodes.cl', password: clave.value, returnSecureToken: true })
+      })).json();
+      if (!login.idToken) throw new Error((login.error && login.error.message) || 'No se pudo iniciar sesión');
+      const ahora = Date.now();
+      const cambios = { ['refreshSignal/' + pagina]: ahora };
+      if (pagina === 'admin') cambios['config/reloadSignal'] = ahora;
+      const r = await fetch(DB + '?auth=' + login.idToken, { method: 'PATCH', body: JSON.stringify(cambios) });
+      if (!r.ok) throw new Error(await r.text());
+      estado.textContent = '✅ Recarga enviada a ' + pagina + ' (' + new Date().toLocaleTimeString('es-CL') + ')';
+    } catch (e) {
+      estado.textContent = '❌ ' + e.message;
+    } finally {
+      botones.forEach(b => b.disabled = false);
+    }
+  }
+  botones.forEach(b => b.addEventListener('click', () => recargar(b.dataset.recarga)));
 })();
 </script>
 </body>
