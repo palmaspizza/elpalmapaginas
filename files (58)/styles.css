@@ -5,7 +5,7 @@ body[data-t=barberia]{--bg:#0a0a0a;--card:#131109;--ln:#4a3a14;--tx:#f5ecd6;--mu
 --bgi:radial-gradient(800px 420px at 50% -10%,rgba(245,165,36,.22),transparent),repeating-linear-gradient(90deg,rgba(245,165,36,.04) 0 1px,transparent 1px 10px)}
 body[data-t=ginkko]{--bg:#0b1a12;--card:#12291c;--ln:#2b5740;--tx:#f1ecd9;--mut:#a3bba9;--ac:#e9bd57;--ac2:#6fbf8a;--on:#0b1a12;--ok:#8fe0a8;--mal:#ff9a86;--glow:233,189,87;--r:28px 6px 28px 6px;--rs:999px;--fh:'Cormorant Garamond',Georgia,serif;--fb:'Jost',system-ui,sans-serif;--fn:var(--fb);
 --bgi:radial-gradient(800px 500px at 90% 0,rgba(111,191,138,.24),transparent),radial-gradient(600px 400px at 0 100%,rgba(233,189,87,.1),transparent)}
-body[data-t=ginkko]::before{content:"";position:fixed;right:-110px;bottom:-70px;width:520px;height:520px;background:url(img/ginkko-hoja.webp) center/contain no-repeat;opacity:.08;transform:rotate(-18deg);pointer-events:none}
+body[data-t=ginkko]::before{content:"";position:fixed;right:-110px;bottom:-70px;width:520px;height:520px;background:url(ginkko-hoja.webp) center/contain no-repeat;opacity:.08;transform:rotate(-18deg);pointer-events:none}
 
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:var(--bgi),var(--bg);background-attachment:fixed;color:var(--tx);font:16px/1.5 var(--fb)}

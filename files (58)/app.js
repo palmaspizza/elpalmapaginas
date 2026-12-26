@@ -12,11 +12,11 @@ const $ = id => document.getElementById(id);
 const clp = n => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(n || 0);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const hoy = () => iso(new Date());
+const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' });
 const ver = f => f ? f.split('-').reverse().join('/') : 'sin fecha';
 const falta = m => m.monto - (m.pagado || 0);
 const PRI = { 1: 'Alta', 2: 'Media', 3: 'Baja' };
-let ref, datos = { saldo: 0, movs: {}, sync: {} }, filtro = 'ingreso', editando = null;
+let ref, datos = { saldo: 0, movs: {}, sync: {}, config: {} }, filtro = 'ingreso', editando = null;
 
 const fallo = e => alert('No se pudo completar: ' + e.message);
 
@@ -24,13 +24,13 @@ firebase.auth().onAuthStateChanged(u => {
   if (ref) ref.off();
   $('login').hidden = !!u;
   $('app').hidden = !u;
-  datos = { saldo: 0, movs: {}, sync: {} };
+  datos = { saldo: 0, movs: {}, sync: {}, config: {} };
   pintar();
   if (!u) { Sync.apagar(); return; }
   ref = firebase.database().ref('finanzas/' + u.uid);
   ref.on('value', s => {
     const v = s.val() || {};
-    datos = { saldo: v.saldo || 0, movs: v.movs || {}, sync: v.sync || {} };
+    datos = { saldo: v.saldo || 0, movs: v.movs || {}, sync: v.sync || {}, config: v.config || {} };
     pintar();
     Sync.datos(ref, datos);
   }, fallo);
@@ -96,6 +96,7 @@ function pintar() {
     .join('') || '<li>Nada por aquí todavía.</li>';
   document.querySelectorAll('#filtros button').forEach(b => b.classList.toggle('on', b.dataset.f === filtro));
   pintarVistas();
+  if (window.pintarExtras) pintarExtras();
 }
 
 $('filtros').onclick = e => {
@@ -117,6 +118,12 @@ $('nuevo').onsubmit = e => {
     fecha: $('fecha').value, prioridad: +$('prioridad').value, mensual: $('mensual').checked
   };
   if (m.mensual && !m.fecha) return alert('Ponle una fecha para que se repita cada mes.');
+  if ((m.tipo === 'gasto' || m.tipo === 'deuda') && m.fecha) {
+    const id = editando || '_nuevo';
+    const min = Reglas.calcular(datos.saldo, { ...datos.movs, [id]: { ...datos.movs[id], ...m } }, hoy(), datos.config).desde[id];
+    if (min === null) return alert('Bloqueado: no hay saldo ni ingresos con fecha que cubran este pago.');
+    if (min && m.fecha < min) return alert('Bloqueado: el dinero para cubrirlo entra el ' + ver(min) + '.');
+  }
   filtro = m.tipo;
   (editando ? ref.child('movs/' + editando).update(m) : ref.child('movs').push(m)).catch(fallo);
   limpiar();
@@ -152,6 +159,9 @@ const clickLista = e => {
   } else {
     const n = Math.round(+prompt('¿Cuánto? (CLP, sin puntos)', falta(m)));
     if (!(n > 0)) return;
+    if (m.tipo !== 'ingreso' && n > datos.saldo) return alert('No alcanza: tienes ' + clp(datos.saldo) + '.');
+    const antesQue = lista().find(x => Reglas.esPrimero(x) && falta(x) > 0);
+    if (m.tipo !== 'ingreso' && antesQue && antesQue.id !== id && !confirm(`Aún debes ${clp(falta(antesQue))} a ${antesQue.nombre}. ¿Seguir de todos modos?`)) return;
     const nuevoId = ref.child('movs').push().key;
     // Transacción: saldo y movimiento cambian juntos
     ref.transaction(d => {
@@ -160,6 +170,7 @@ const clickLista = e => {
       const antes = falta(x);
       if (antes <= 0) return d;
       const monto = x.tipo === 'ingreso' ? n : Math.min(n, antes);
+      if (x.tipo !== 'ingreso' && monto > (d.saldo || 0)) return;
       d.saldo = (d.saldo || 0) + (x.tipo === 'ingreso' ? monto : -monto);
       x.pagado = (x.pagado || 0) + monto;
       if (falta(x) <= 0 && x.mensual && !x.repetido) {
@@ -214,7 +225,7 @@ function pintarVistas() {
     $('total-' + id).textContent = clp(sumar(pend, falta));
     $('stats-' + id).innerHTML = [
       ['Próximo vencimiento', prox ? ver(prox.fecha) + (prox.fecha < hoy() ? ' · atrasado' : '') : 'Sin pendientes'],
-      ['Recibido este mes', clp(sumar(mios.filter(m => (m.fecha || '').startsWith(mes)), m => m.pagado || 0))],
+      ['Recibido este mes', clp(sumar(mios.filter(m => (m.fechaPago || m.fecha || '').startsWith(mes)), m => m.pagado || 0))],
       ['Recibido en total', clp(sumar(mios, m => m.pagado || 0))]
     ].map(([t, v]) => `<div><small>${t}</small><b>${v}</b></div>`).join('');
     $('pend-' + id).innerHTML = pend.map(m => `<li data-id="${m.id}"><div><b>${esc(m.nombre)}</b><small>${clp(falta(m))} · vence ${ver(m.fecha)}</small></div><div class="acc">${accNeg(m)}</div></li>`).join('') || '<li class="vacio">Todo al día. No hay cobros pendientes.</li>';
@@ -227,7 +238,7 @@ function pintarTarjetas() {
   const todos = lista(), logo = { barberia: 'james', ginkko: 'ginkko-hoja' };
   $('tarjetas').innerHTML = Object.entries(Sync.NEGOCIOS).map(([id, n]) => {
     const pend = todos.filter(m => m.origen === id && falta(m) > 0).sort(orden), prox = pend.find(m => m.fecha), e = estado[id] || {};
-    return `<button class="tarjeta" data-ir="${id}"><img src="img/${logo[id]}.webp" alt=""><span><b>${esc(n.nombre)}</b><small>${prox ? 'Próximo cobro ' + ver(prox.fecha) : 'Sin cobros pendientes'}</small></span><span class="monto"><small>Por cobrar</small><b>${clp(sumar(pend, falta))}</b></span><i class="punto ${e.conectado ? 'on' : ''}" title="${e.conectado ? 'Conectado' : 'Sin conectar'}"></i></button>`;
+    return `<button class="tarjeta" data-ir="${id}"><img src="${logo[id]}.webp" alt=""><span><b>${esc(n.nombre)}</b><small>${prox ? 'Próximo cobro ' + ver(prox.fecha) : 'Sin cobros pendientes'}</small></span><span class="monto"><small>Por cobrar</small><b>${clp(sumar(pend, falta))}</b></span><i class="punto ${e.conectado ? 'on' : ''}" title="${e.conectado ? 'Conectado' : 'Sin conectar'}"></i></button>`;
   }).join('');
 }
 
